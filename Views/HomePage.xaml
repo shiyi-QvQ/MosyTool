@@ -159,9 +159,11 @@
                         </Grid.ColumnDefinitions>
 
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Grid Width="112" Height="112">
-                                <ui:ProgressRing x:Name="BatteryRing" Progress="0"/>
-                                <TextBlock x:Name="BatteryRingText" Text="--" FontSize="27" FontWeight="SemiBold"
+                            <!-- 环要比文字大出一圈：112 时 62%/100% 的数字角部会贴到圆弧上，
+                                 和圆弧叠在一起；136 与电池页的环同尺寸，留白够。 -->
+                            <Grid Width="136" Height="136">
+                                <ui:ProgressRing x:Name="BatteryRing" Progress="0" Width="136" Height="136"/>
+                                <TextBlock x:Name="BatteryRingText" Text="--" FontSize="28" FontWeight="SemiBold"
                                            HorizontalAlignment="Center" VerticalAlignment="Center"
                                            Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
                             </Grid>
@@ -346,6 +348,7 @@
                             </StackPanel>
                             <ui:Button x:Name="RefreshAnnouncementButton" Grid.Column="1"
                                        HorizontalAlignment="Right" Appearance="Transparent"
+                                       AutomationProperties.Name="刷新公告"
                                        Icon="{ui:SymbolIcon ArrowSync24}"
                                        ToolTip="刷新公告" Click="RefreshAnnouncement_Click"/>
                         </Grid>

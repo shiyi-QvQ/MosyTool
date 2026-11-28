@@ -18,14 +18,17 @@ public static class Anim
     {
         var from = target.GetValue(property) is double current ? current : 0.0;
 
+        // 目标可能是 UIElement（ProgressBar / ProgressRing 等），也可能是 Freezable（Brush / Transform）。
+        // 前者实现的是 IAnimatable 接口，并不继承 Animatable 类，所以只能按接口判断；
+        // 写成 is Animatable 会让所有控件上的推值被静默跳过，值永远停在初值。
+        if (target is not IAnimatable animatable) return;
+
         if (!Enabled || Math.Abs(to - from) < 0.005)
         {
-            (target as Animatable)?.BeginAnimation(property, null);
+            animatable.BeginAnimation(property, null);
             target.SetValue(property, to);
             return;
         }
-
-        if (target is not Animatable animatable) return;
 
         animatable.BeginAnimation(property, new DoubleAnimation(from, to, TimeSpan.FromMilliseconds(milliseconds))
         {

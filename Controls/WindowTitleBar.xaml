@@ -69,9 +69,18 @@
             <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
 
-        <ui:SymbolIcon x:Name="TitleIcon" Grid.Column="0" Symbol="Empty"
-                       FontSize="15" Margin="16,0,0,0" VerticalAlignment="Center"
-                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+        <!-- 左侧品牌位：主窗口显示品牌 logo（ShowBrandLogo=True），其余窗口仍按 Icon
+             属性显示各自语义图标。两者叠在同一格里、共用同一个左边距，切换时锚点一致，
+             不会出现图标左右跳动。 -->
+        <Grid Grid.Column="0" Margin="16,0,0,0" VerticalAlignment="Center">
+            <ui:SymbolIcon x:Name="TitleIcon" Symbol="Empty" FontSize="15"
+                           HorizontalAlignment="Left" VerticalAlignment="Center"
+                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+
+            <Image x:Name="BrandLogo" Width="20" Height="20" Visibility="Collapsed"
+                   HorizontalAlignment="Left" VerticalAlignment="Center"
+                   Source="{StaticResource Mt.Logo.Image}" />
+        </Grid>
 
         <TextBlock x:Name="TitleText" Grid.Column="1" Margin="10,0,10,0"
                    VerticalAlignment="Center" TextTrimming="CharacterEllipsis"

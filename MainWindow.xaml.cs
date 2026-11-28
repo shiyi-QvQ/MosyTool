@@ -2,6 +2,7 @@ using System;
 using System.ComponentModel;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Automation;
 using Mosytool.Services;
 using Mosytool.Services.Api;
 using Wpf.Ui.Controls;
@@ -23,6 +24,12 @@ public partial class MainWindow : Controls.MtWindow
 
         _paneAutoOpen = Width >= WideThreshold;
         SizeChanged += OnWindowSizeChanged;
+
+        // 主题按钮图标跟随当前模式（从 settings.json 恢复的结果），
+        // 并在主题变化（含「跟随系统」跟随 Windows 变化）时同步图标与提示。
+        RefreshThemeButton();
+        ThemeService.Changed += OnThemeChanged;
+        Closed += OnWindowClosed;
 
         Loaded += async (_, _) =>
         {
@@ -56,6 +63,53 @@ public partial class MainWindow : Controls.MtWindow
 
         _paneAutoOpen = open;
         RootNavigation.IsPaneOpen = open;
+    }
+
+    // ---------- 外观切换（顶栏按钮） ----------
+
+    private void OnThemeChanged() => RefreshThemeButton();
+
+    private void OnWindowClosed(object? sender, EventArgs e)
+    {
+        // 静态事件不注销会把窗口保活到进程结束，顺手在关闭时摘掉
+        ThemeService.Changed -= OnThemeChanged;
+    }
+
+    private void ThemeSwitch_Click(object sender, RoutedEventArgs e)
+    {
+        CycleTheme();
+        RefreshThemeButton();
+    }
+
+    /// <summary>浅色 → 深色 → 跟随系统 → 浅色。</summary>
+    private static void CycleTheme()
+    {
+        var next = ThemeService.Mode switch
+        {
+            AppTheme.Light => AppTheme.Dark,
+            AppTheme.Dark  => AppTheme.System,
+            _              => AppTheme.Light,
+        };
+
+        ThemeService.SetMode(next);
+    }
+
+    /// <summary>按当前模式刷新按钮图标（太阳 / 月亮 / 桌面）与辅助功能文案。</summary>
+    private void RefreshThemeButton()
+    {
+        ThemeSwitchButton.Icon = new SymbolIcon
+        {
+            Symbol = ThemeService.Mode switch
+            {
+                AppTheme.Light => SymbolRegular.WeatherSunny24,
+                AppTheme.Dark  => SymbolRegular.WeatherMoon24,
+                _              => SymbolRegular.Desktop24,
+            },
+        };
+
+        var text = $"外观：{ThemeService.ModeText(ThemeService.Mode)}（点击切换）";
+        ThemeSwitchButton.ToolTip = text;
+        AutomationProperties.SetName(ThemeSwitchButton, text);
     }
 
     public void NavigateTo(Type pageType) => RootNavigation.Navigate(pageType);

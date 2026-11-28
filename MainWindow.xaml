@@ -8,6 +8,7 @@
         xmlns:views="clr-namespace:Mosytool.Views"
         mc:Ignorable="d"
         Title="MosyTool"
+        Icon="pack://application:,,,/Assets/app.ico"
         Width="1180" Height="740"
         MinWidth="1020" MinHeight="680"
         WindowStartupLocation="CenterScreen"
@@ -15,6 +16,7 @@
         FontFamily="Microsoft YaHei UI">
 
     <controls:MtWindow.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
         <Style TargetType="{x:Type ui:NavigationViewItem}">
             <Setter Property="MinHeight" Value="30" />
             <Setter Property="FontSize" Value="12.5" />
@@ -27,7 +29,22 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <controls:WindowTitleBar Grid.Row="0" Title="MosyTool" Icon="Fluent24"/>
+        <!-- 主窗口顶栏：左侧用品牌 logo 取代语义图标；右侧叠一个外观切换按钮。
+             该按钮必须是 ButtonBase 派生控件（ui:Button），否则 MtWindow 的
+             WM_NCHITTEST 会把它当成标题栏拖拽区，点不动。 -->
+        <Grid Grid.Row="0">
+            <controls:WindowTitleBar Title="MosyTool" Icon="Empty" ShowBrandLogo="True"/>
+
+            <!-- 右间距按标题栏按钮组宽度算：3 个 44px 按钮各带 2px 左间距 = 138，
+                 再加按钮组自身的 8px 右内边距 = 146；152 让本按钮右缘与按钮组左缘留 6px，
+                 视觉上与 8px 的组内间距一致。 -->
+            <ui:Button x:Name="ThemeSwitchButton"
+                       Appearance="Transparent"
+                       HorizontalAlignment="Right" VerticalAlignment="Center"
+                       Width="32" Height="30" Padding="0" Margin="0,0,152,0"
+                       Click="ThemeSwitch_Click"
+                       ToolTip="切换外观" AutomationProperties.Name="切换外观" />
+        </Grid>
 
         <ui:NavigationView Grid.Row="1"
                            x:Name="RootNavigation"
@@ -38,20 +55,37 @@
                            OpenPaneLength="216">
 
             <ui:NavigationView.PaneHeader>
-                <Grid Margin="14,0,12,0" VerticalAlignment="Center">
+                <Grid VerticalAlignment="Center">
+                    <Grid.Style>
+                        <Style TargetType="Grid">
+                            <!-- 展开时保持左侧 14 的缩进与右侧 12 的留白；收起时（pane 只剩 48px）
+                                 去掉非对称边距并让整个头部水平居中，22px 的 logo 居中于窄栏。 -->
+                            <Setter Property="Margin" Value="14,0,12,0" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsPaneOpen, ElementName=RootNavigation}" Value="False">
+                                    <Setter Property="Margin" Value="0" />
+                                    <Setter Property="HorizontalAlignment" Value="Center" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Grid.Style>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
-                    <ui:SymbolIcon Grid.Column="0" Symbol="Fluent24" FontSize="18"
-                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
-                                   VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="1" Text="MosyTool" FontSize="14" FontWeight="SemiBold" Margin="10,0,0,0"
-                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                    <!-- 侧栏头部品牌 logo：和顶栏、关于页共用同一份矢量图（22px）。
+                         收起时名称和版本号跟着 IsPaneOpen 一起隐藏，只留完整居中的 logo。 -->
+                    <Image Grid.Column="0" Width="22" Height="22" Source="{StaticResource Mt.Logo.Image}"
+                           VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Text="MosyTool" FontSize="14" FontWeight="SemiBold" Margin="8,0,0,0"
+                               VerticalAlignment="Center"
+                               Visibility="{Binding IsPaneOpen, ElementName=RootNavigation, Converter={StaticResource BoolToVis}}"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                     <TextBlock Grid.Column="2" x:Name="SidebarVersion" Text="1.1.0.2"
                                FontSize="11" VerticalAlignment="Center"
+                               Visibility="{Binding IsPaneOpen, ElementName=RootNavigation, Converter={StaticResource BoolToVis}}"
                                Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
                 </Grid>
             </ui:NavigationView.PaneHeader>
@@ -176,14 +210,22 @@
             </ui:NavigationView.FooterMenuItems>
 
             <ui:NavigationView.PaneFooter>
-                <Grid Margin="15,0,12,8">
+                <!-- 侧栏收起时整块底部信息一起隐藏：单隐一个按钮会留下一个悬空的提示文字 -->
+                <Grid Margin="15,0,12,8" MinHeight="32"
+                      Visibility="{Binding IsPaneOpen, ElementName=RootNavigation, Converter={StaticResource BoolToVis}}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Grid.Column="0" Text="设备连接即用" VerticalAlignment="Center"
                                FontSize="11" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
-                    <ui:Button Grid.Column="1" Appearance="Transparent" Padding="7,2"
+                    <!-- 外观交给 Appearance="Secondary"（样式里的默认浅色底 + 1px 描边），
+                         不写本地 Background/BorderBrush，以免遮蔽 Appearance 触发器；
+                         ControlAppearance 的默认枚举值是 Primary（蓝色强调底），所以必须显式指定；
+                         前景色刻意压到次级色，和左侧「设备连接即用」同一层次。 -->
+                    <ui:Button Grid.Column="1" Content="检查更新" Appearance="Secondary"
+                               FontSize="11" Padding="8,6" VerticalAlignment="Center"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                ToolTip="检查更新" Icon="{ui:SymbolIcon ArrowSync24}"
                                Click="CheckUpdate_Click" />
                 </Grid>

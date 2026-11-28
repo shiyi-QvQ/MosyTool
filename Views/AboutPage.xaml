@@ -30,12 +30,9 @@
                     BorderThickness="1" CornerRadius="12" Padding="24">
                 <StackPanel>
                     <StackPanel Orientation="Horizontal">
-                        <controls:SquircleBorder Width="56" Height="56" CornerRadius="12"
-                                Background="{DynamicResource AccentFillColorDefaultBrush}" VerticalAlignment="Top">
-                            <ui:SymbolIcon Symbol="Fluent24" FontSize="28"
-                                           Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </controls:SquircleBorder>
+                        <!-- 品牌 logo：和顶栏 / 侧栏同一份矢量图，关于页用 56px -->
+                        <Image Width="56" Height="56" Source="{StaticResource Mt.Logo.Image}"
+                               HorizontalAlignment="Left" VerticalAlignment="Top"/>
                         <StackPanel Margin="16,2,0,0" VerticalAlignment="Top">
                             <TextBlock Text="MosyTool" FontSize="20" FontWeight="SemiBold"
                                        Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
@@ -147,7 +144,7 @@
                         <Border x:Name="AvatarShiyi" Width="52" Height="52" CornerRadius="26"
                                 Background="{DynamicResource AccentFillColorDefaultBrush}" VerticalAlignment="Top">
                             <TextBlock x:Name="AvatarShiyiFallback" Text="十" FontSize="20" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}"
+                                       Foreground="{DynamicResource Mt.Button.PrimaryForegroundBrush}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
@@ -165,7 +162,7 @@
                         <Border x:Name="AvatarMywl" Width="52" Height="52" CornerRadius="26"
                                 Background="{DynamicResource AccentFillColorDefaultBrush}" VerticalAlignment="Top">
                             <TextBlock x:Name="AvatarMywlFallback" Text="末" FontSize="20" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}"
+                                       Foreground="{DynamicResource Mt.Button.PrimaryForegroundBrush}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
@@ -196,8 +193,8 @@
                         <TextBlock Text="主题色" FontSize="16" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
                     </StackPanel>
-                    <TextBlock Text="选择你喜欢的强调色，应用于按钮、图标和高亮。"
-                               FontSize="13" Margin="0,8,0,16"
+                    <TextBlock Text="选择你喜欢的主题色：整个软件背景会染上同色调的浅色底（保持明亮），按钮、图标与高亮同步跟随。"
+                               FontSize="13" Margin="0,8,0,16" TextWrapping="Wrap"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
 
                     <StackPanel Orientation="Horizontal">
@@ -213,32 +210,6 @@
                     <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
                         <ui:Button Appearance="Secondary" Content="自定义颜色" Click="CustomAccent_Click"/>
                         <ui:Button Appearance="Secondary" Content="恢复默认" Margin="12,0,0,0" Click="ResetAccent_Click"/>
-                    </StackPanel>
-                </StackPanel>
-            </controls:SquircleBorder>
-
-            <!-- ============ 外观（深 / 浅色） ============ -->
-            <controls:SquircleBorder Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1" CornerRadius="12" Padding="24" Margin="0,16,0,0">
-                <StackPanel>
-                    <StackPanel Orientation="Horizontal">
-                        <ui:SymbolIcon Symbol="DarkTheme24" FontSize="18" Margin="0,0,10,0"
-                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center"/>
-                        <TextBlock Text="外观" FontSize="16" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
-                    </StackPanel>
-                    <TextBlock Text="选择界面深浅色。「跟随系统」会随 Windows 的浅色 / 深色模式自动切换。"
-                               FontSize="13" Margin="0,8,0,16" TextWrapping="Wrap"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-
-                    <StackPanel Orientation="Horizontal">
-                        <RadioButton x:Name="ThemeSystemRadio" GroupName="ThemeMode" Content="跟随系统"
-                                     VerticalAlignment="Center" Tag="system" Checked="ThemeRadio_Checked"/>
-                        <RadioButton x:Name="ThemeLightRadio" GroupName="ThemeMode" Content="浅色"
-                                     Margin="20,0,0,0" VerticalAlignment="Center" Tag="light" Checked="ThemeRadio_Checked"/>
-                        <RadioButton x:Name="ThemeDarkRadio" GroupName="ThemeMode" Content="深色"
-                                     Margin="20,0,0,0" VerticalAlignment="Center" Tag="dark" Checked="ThemeRadio_Checked"/>
                     </StackPanel>
                 </StackPanel>
             </controls:SquircleBorder>
@@ -353,7 +324,7 @@
                             <Border x:Name="AvatarSupMywl" Width="34" Height="34" CornerRadius="17"
                                     Background="{DynamicResource AccentFillColorDefaultBrush}">
                                 <TextBlock Text="m" FontSize="14" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}"
+                                           Foreground="{DynamicResource Mt.Button.PrimaryForegroundBrush}"
                                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <TextBlock Text="mywl" FontSize="13" Margin="10,0,0,0" VerticalAlignment="Center"
@@ -361,21 +332,10 @@
                         </StackPanel>
 
                         <StackPanel Orientation="Horizontal" Margin="0,0,22,12">
-                            <Border x:Name="AvatarSupWanmo" Width="34" Height="34" CornerRadius="17"
-                                    Background="{DynamicResource AccentFillColorDefaultBrush}">
-                                <TextBlock Text="挽" FontSize="14" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
-                            <TextBlock Text="挽墨0MwㄨH0" FontSize="13" Margin="10,0,0,0" VerticalAlignment="Center"
-                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
-                        </StackPanel>
-
-                        <StackPanel Orientation="Horizontal" Margin="0,0,22,12">
                             <Border x:Name="AvatarSupXxx" Width="34" Height="34" CornerRadius="17"
                                     Background="{DynamicResource AccentFillColorDefaultBrush}">
                                 <TextBlock Text="X" FontSize="14" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}"
+                                           Foreground="{DynamicResource Mt.Button.PrimaryForegroundBrush}"
                                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <TextBlock Text="XXXXXXX" FontSize="13" Margin="10,0,0,0" VerticalAlignment="Center"
@@ -386,10 +346,49 @@
                             <Border x:Name="AvatarSupPabibu" Width="34" Height="34" CornerRadius="17"
                                     Background="{DynamicResource AccentFillColorDefaultBrush}">
                                 <TextBlock Text="帕" FontSize="14" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}"
+                                           Foreground="{DynamicResource Mt.Button.PrimaryForegroundBrush}"
                                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <TextBlock Text="帕比布皮帕" FontSize="13" Margin="10,0,0,0" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,0,22,12">
+                            <Border x:Name="AvatarSupShanlun" Width="34" Height="34" CornerRadius="17"
+                                    Background="{DynamicResource AccentFillColorDefaultBrush}">
+                                <TextBlock Text="山" FontSize="14" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource Mt.Button.PrimaryForegroundBrush}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <TextBlock Text="山轮料叉" FontSize="13" Margin="10,0,0,0" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,0,22,12">
+                            <Border x:Name="AvatarSupYearqp" Width="34" Height="34" CornerRadius="17"
+                                    Background="{DynamicResource AccentFillColorDefaultBrush}">
+                                <TextBlock Text="Y" FontSize="14" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource Mt.Button.PrimaryForegroundBrush}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <StackPanel Orientation="Horizontal" Margin="10,0,0,0" VerticalAlignment="Center">
+                                <controls:SquircleBorder Style="{StaticResource Mt.Pill.Accent}" Padding="6,1">
+                                    <TextBlock Text="酷安" FontSize="10.5" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                                </controls:SquircleBorder>
+                                <TextBlock Text="yearqp" FontSize="13" Margin="6,0,0,0" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,0,22,12">
+                            <Border x:Name="AvatarSupWanmo" Width="34" Height="34" CornerRadius="17"
+                                    Background="{DynamicResource AccentFillColorDefaultBrush}">
+                                <TextBlock Text="挽" FontSize="14" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource Mt.Button.PrimaryForegroundBrush}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <TextBlock Text="挽墨0MwㄨH0" FontSize="13" Margin="10,0,0,0" VerticalAlignment="Center"
                                        Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
                         </StackPanel>
                     </WrapPanel>
@@ -447,6 +446,17 @@
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                         <ui:Button Appearance="Secondary" HorizontalAlignment="Left"
                                    Content="打开仓库" Tag="https://github.com/Uotan-Dev/UotanToolBox"
+                                   Click="RepoLink_Click"/>
+                    </StackPanel>
+
+                    <StackPanel Margin="0,16,0,0">
+                        <TextBlock Text="mtkclient（DA / Auth 文件库）" FontSize="14" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                        <TextBlock Text="收集并开源了大量 MTK 机型的 DA / Auth 文件，为芯片识别与免授权刷写提供了关键资料 · Xyzstk"
+                                   FontSize="12" Margin="0,2,0,8" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                        <ui:Button Appearance="Secondary" HorizontalAlignment="Left"
+                                   Content="打开仓库" Tag="https://github.com/Xyzstk/mtkclient"
                                    Click="RepoLink_Click"/>
                     </StackPanel>
                 </StackPanel>

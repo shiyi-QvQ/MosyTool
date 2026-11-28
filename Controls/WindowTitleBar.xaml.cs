@@ -21,6 +21,11 @@ public partial class WindowTitleBar : UserControl
         DependencyProperty.Register(nameof(Icon), typeof(SymbolRegular), typeof(WindowTitleBar),
             new PropertyMetadata(SymbolRegular.Empty, (d, e) => ((WindowTitleBar)d).ApplyIcon()));
 
+    /// <summary>true 时左侧显示品牌渐变 logo，并隐去 <see cref="Icon"/> 对应的语义图标。</summary>
+    public static readonly DependencyProperty ShowBrandLogoProperty =
+        DependencyProperty.Register(nameof(ShowBrandLogo), typeof(bool), typeof(WindowTitleBar),
+            new PropertyMetadata(false, (d, e) => ((WindowTitleBar)d).RefreshIconVisibility()));
+
     private Window? _window;
 
     public WindowTitleBar()
@@ -41,6 +46,15 @@ public partial class WindowTitleBar : UserControl
     {
         get => (SymbolRegular)GetValue(IconProperty);
         set => SetValue(IconProperty, value);
+    }
+
+    /// <summary>
+    /// 是否用品牌 logo 取代左侧的语义图标（默认 false，更新 / 远程目录等窗口保持原有图标）。
+    /// </summary>
+    public bool ShowBrandLogo
+    {
+        get => (bool)GetValue(ShowBrandLogoProperty);
+        set => SetValue(ShowBrandLogoProperty, value);
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -67,7 +81,21 @@ public partial class WindowTitleBar : UserControl
     private void ApplyIcon()
     {
         TitleIcon.Symbol = Icon;
-        TitleIcon.Visibility = Icon == SymbolRegular.Empty ? Visibility.Collapsed : Visibility.Visible;
+        RefreshIconVisibility();
+    }
+
+    /// <summary>
+    /// 品牌位与语义图标互斥显示：ShowBrandLogo 为 true 时只显示渐变 logo；
+    /// 否则沿用既有规则——Icon 为 Empty 就折叠 TitleIcon。
+    /// </summary>
+    private void RefreshIconVisibility()
+    {
+        var showLogo = ShowBrandLogo;
+
+        BrandLogo.Visibility = showLogo ? Visibility.Visible : Visibility.Collapsed;
+        TitleIcon.Visibility = !showLogo && Icon != SymbolRegular.Empty
+            ? Visibility.Visible
+            : Visibility.Collapsed;
     }
 
     private void OnWindowStateChanged(object? sender, System.EventArgs e) => UpdateMaximizeGlyph();

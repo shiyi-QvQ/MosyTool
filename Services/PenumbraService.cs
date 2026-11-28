@@ -112,6 +112,11 @@ public static class PenumbraService
     /// 「Waiting for MTK device...」一直不动的最常见原因：
     /// 手机停在普通 Android 模式时 PID 是 0x201C 之类，不在表内；
     /// 必须让设备回到 BROM（0x0003）或 Preloader（0x2000 / 0x6000 / 0x20FF / 0x3000）才会被认出来。
+    ///
+    /// 注意：0x2233 / 0x223C 不是手机 Preloader，而是主板自带 MTK 蓝牙/无线模块的 PID
+    /// （本机实测 VID_0E8D&PID_223C 为 "MediaTek Bluetooth Adapter"）。这两个曾按「新芯片
+    /// Preloader」收录，导致没插手机时状态栏凭空显示设备、连接时还会拿它去搭显式端口，已剔除。
+    /// 手机真机若以表外 PID 出现，仍由 <see cref="ExplicitPort"/> 带参连接兜底。
     /// </summary>
     private static readonly (ushort Vid, ushort Pid, string Mode)[] KnownPorts =
     {
@@ -128,6 +133,17 @@ public static class PenumbraService
         (0x0FCE, 0xD1E2, "BROM（Sony）"),
         (0x0FCE, 0xD1EC, "BROM（Sony）"),
         (0x0FCE, 0xD1DD, "BROM（Sony）"),
+    };
+
+    /// <summary>
+    /// 原生层 KNOWN_PORTS 实际收录的 0x0E8D PID。
+    /// 表外 PID 原生层按表枚举时会直接略过，但它的 find_device 支持显式指定
+    /// vid/pid（命中即按 Preloader 处理），所以 OpenSession 对这些端口带参连接。
+    /// 重新编译 penumbra_ffi.dll 收录新 PID 后，本集合应同步删掉对应项。
+    /// </summary>
+    private static readonly HashSet<ushort> NativeKnownPids = new()
+    {
+        0x0003, 0x6000, 0x2000, 0x2001, 0x20FF, 0x3000,
     };
 
     /// <summary>设备管理器里的一个 MTK 相关 USB 端口。</summary>
@@ -148,6 +164,10 @@ public static class PenumbraService
     /// 枚举设备管理器里所有 MTK 相关端口，包含已经拔掉的残留记录。
     /// 目的是让界面能说清楚「有没有设备、是哪个模式、挂在什么驱动上」，
     /// 而不是只丢一句 Waiting for MTK device 让人干等。
+    ///
+    /// VID_0E8D 不只属于手机：主板自带的 MTK 蓝牙/无线模块也挂在它下面
+    /// （如 "MediaTek Bluetooth Adapter"），必须按设备名排除，否则没插手机
+    /// 也会看到一堆「在线端口」，连接时还会被 ExplicitPort 拿去搭显式端口。
     /// </summary>
     public static List<MtkUsbPort> EnumeratePorts()
     {
@@ -156,7 +176,8 @@ public static class PenumbraService
         try
         {
             const string query =
-                "SELECT DeviceID, Status FROM Win32_PnPEntity WHERE DeviceID LIKE '%VID_0E8D%' " +
+                "SELECT DeviceID, Name, Status, ConfigManagerErrorCode FROM Win32_PnPEntity " +
+                "WHERE DeviceID LIKE '%VID_0E8D%' " +
                 "OR DeviceID LIKE '%VID_1004%' OR DeviceID LIKE '%VID_22D9%' OR DeviceID LIKE '%VID_0FCE%'";
 
             using var searcher = new ManagementObjectSearcher(query);
@@ -165,14 +186,27 @@ public static class PenumbraService
                 var instanceId = obj["DeviceID"]?.ToString() ?? string.Empty;
                 if (!TryParseVidPid(instanceId, out var vid, out var pid)) continue;
 
+                // 复合设备的子功能节点（蓝牙、音频等 &MI_xx 接口）不是刷机端口
+                if (instanceId.Contains("&MI_", StringComparison.OrdinalIgnoreCase)) continue;
+
+                var name = obj["Name"]?.ToString() ?? string.Empty;
+                if (name.Contains("Bluetooth", StringComparison.OrdinalIgnoreCase)) continue;
+                // 蓝牙/无线这类板载模块的父节点只报 "USB Composite Device"，同样不是手机
+                if (name.Contains("Composite", StringComparison.OrdinalIgnoreCase)) continue;
+
                 var status = obj["Status"]?.ToString() ?? string.Empty;
+                var errorCode = obj["ConfigManagerErrorCode"] is { } raw ? Convert.ToInt32(raw) : 0;
+
+                // 拔掉的设备会留下幽灵条目，Status 可能仍是 OK，但 ConfigManagerErrorCode
+                // 会变成 45（未连接）/24（不在场），所以必须两个条件同时成立才算在线。
+                var online = status.Equals("OK", StringComparison.OrdinalIgnoreCase) && errorCode == 0;
                 var known  = KnownPorts.FirstOrDefault(p => p.Vid == vid && p.Pid == pid);
 
                 result.Add(new MtkUsbPort(
                     instanceId, vid, pid,
                     string.IsNullOrEmpty(known.Mode) ? "未知 PID（penumbra 不识别）" : known.Mode,
                     DriverOf(instanceId),
-                    status.Equals("OK", StringComparison.OrdinalIgnoreCase),
+                    online,
                     !string.IsNullOrEmpty(known.Mode)));
             }
         }
@@ -222,7 +256,7 @@ public static class PenumbraService
         if (online.Count == 0)
         {
             var last = ports[0];
-            return (false, $"当前设备端口：{last.Id}（离线）", string.Empty);
+            return (false, $"当前设备端口：无（{last.Id} 已断开）", string.Empty);
         }
 
         // 命中的都是表外 PID 时也不再拦一道：端口表是静态的，换过驱动的机型常以
@@ -542,9 +576,32 @@ public static class PenumbraService
 
         LogDaFile(options, onOutput);
 
+        // 手机真机可能以原生层 KNOWN_PORTS 之外的新 PID 出现（换过驱动的机型尤其常见），
+        // 原生层按表枚举会直接略过；这类端口改为显式带 vid/pid 连接（原生层按 Preloader 处理）。
+        // 板载 MTK 蓝牙/无线模块已在 EnumeratePorts 里按设备名排除，不会落到这里。
+        var (vid, pid) = ExplicitPort();
+        if (pid is not null)
+            onOutput($"端口 {vid!.Value:X4}:{pid.Value:X4} 不在原生层端口表内，按显式端口连接（Preloader）。");
+
         return LogDeviceInfo(
-            new PenumbraNative.PenumbraSession(options, backend: backend, timeoutMs: timeoutMs),
+            new PenumbraNative.PenumbraSession(options, vid, pid, backend, timeoutMs),
             options, onOutput);
+    }
+
+    /// <summary>
+    /// 找出需要显式指定 vid/pid 的在线端口：VID 0x0E8D 且 PID 不在原生层端口表内。
+    /// 其它情况返回 (null, null)，交给原生层自己的枚举。
+    /// </summary>
+    private static (ushort? Vid, ushort? Pid) ExplicitPort()
+    {
+        foreach (var port in EnumeratePorts())
+        {
+            if (!port.Online || port.Vid != 0x0E8D) continue;
+            if (NativeKnownPids.Contains(port.Pid)) continue;
+            return (port.Vid, port.Pid);
+        }
+
+        return (null, null);
     }
 
     /// <summary>

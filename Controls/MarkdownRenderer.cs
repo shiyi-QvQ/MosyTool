@@ -419,8 +419,10 @@ public static class MarkdownRenderer
     /// <summary>管道表格：每行等宽分栏，单元格 1px 描边，表头加粗。</summary>
     private static WpfBlock BuildTable(MdTable table)
     {
-        var stroke = Application.Current?.TryFindResource("CardStrokeColorDefaultBrush") as Brush
-                     ?? new SolidColorBrush(Color.FromArgb(0x33, 0, 0, 0));
+        // 表格线挂资源引用跟随主题；资源缺失时才用固定色兜底
+        var strokeFallback = Application.Current?.TryFindResource("CardStrokeColorDefaultBrush") is Brush
+            ? null
+            : new SolidColorBrush(Color.FromArgb(0x33, 0, 0, 0));
 
         var columnCount = table.OfType<MdTableRow>().Select(r => r.Count).DefaultIfEmpty(0).Max();
         if (columnCount == 0) return BuildDivider();
@@ -447,10 +449,13 @@ public static class MarkdownRenderer
                 var cell = new System.Windows.Documents.TableCell
                 {
                     Padding         = new Thickness(8, 6, 8, 6),
-                    BorderBrush     = stroke,
                     BorderThickness = new Thickness(1),
                     ColumnSpan      = Math.Max(1, sourceCell.ColumnSpan),
                 };
+
+                if (strokeFallback is not null) cell.BorderBrush = strokeFallback;
+                else cell.SetResourceReference(System.Windows.Documents.TableCell.BorderBrushProperty,
+                                               "CardStrokeColorDefaultBrush");
 
                 if (row.IsHeader)
                     PaintFill(cell, "ControlFillColorSecondaryBrush", Color.FromArgb(0x14, 0, 0, 0));

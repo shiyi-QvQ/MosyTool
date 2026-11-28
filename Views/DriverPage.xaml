@@ -27,8 +27,10 @@
             </Style.Triggers>
         </Style>
 
-        <!-- 端口的操作按钮：三种尺寸一致，避免同一行里高度参差 -->
-        <Style x:Key="PortAction" TargetType="{x:Type ui:Button}">
+        <!-- 端口的操作按钮：三种尺寸一致，避免同一行里高度参差。
+             显式样式不会自动继承隐式样式，必须 BasedOn 回 App.xaml 的自绘按钮，
+             否则这些按钮会退回控件库自带模板、与其他页面不一致。 -->
+        <Style x:Key="PortAction" TargetType="{x:Type ui:Button}" BasedOn="{StaticResource {x:Type ui:Button}}">
             <Setter Property="Appearance" Value="Secondary" />
             <Setter Property="FontSize" Value="12" />
             <Setter Property="Padding" Value="10,5" />

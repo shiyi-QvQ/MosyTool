@@ -8,6 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Mosytool.Controls;
 using Mosytool.Models.Api;
 using Mosytool.Services;
 using Mosytool.Services.Api;
@@ -24,9 +25,6 @@ public partial class AboutPage : Page
         InitializeComponent();
         AboutVersion.Text = $"版本 {AppInfo.DisplayVersion}";
 
-        // 主题单选的初始状态按配置回填（不在 XAML 里写 IsChecked，避免和配置打架）
-        SelectThemeRadio(ThemeService.Mode);
-
         ApiBaseUrlBox.PlaceholderText = ApiClient.DefaultBaseUrl;
         ApiBaseUrlBox.Text = SettingsService.ApiBaseUrl ?? string.Empty;
         ApiChannelBox.SelectedIndex = string.Equals(SettingsService.ApiChannel, "beta",
@@ -39,23 +37,43 @@ public partial class AboutPage : Page
         _ = InitSupportAsync();
     }
 
+    /// <summary>固定补充的致谢成员：接口名单里没有同名项时始终追加显示（含接口可用的情况）。</summary>
+    private static readonly (string Name, string Initial, string? Platform, string AvatarName, string? Qq)[] FixedSupporters =
+    {
+        ("山轮料叉", "山", null, "shanlunliaocha", "2765521552"),
+        ("yearqp", "Y", "酷安", "yearqp", null), // 没有 QQ 号，头像保留首字占位
+    };
+
     /// <summary>接口可用就渲染接口名单；不可用才保留内置兜底名单并给它加载头像。</summary>
     private async Task InitSupportAsync()
     {
-        if (await LoadContributorsAsync().ConfigureAwait(true)) return;
+        var contributors = await LoadContributorsAsync().ConfigureAwait(true);
+        if (contributors is not null)
+        {
+            // 接口名单之外的固定补充成员也要显示，否则后端名单会把本地新增的人吞掉。
+            foreach (var (name, initial, platform, avatarName, qq) in FixedSupporters)
+            {
+                if (!contributors.Contains(name))
+                    SupportPanel.Children.Add(BuildSimpleSupportItem(name, initial, platform, avatarName, qq));
+            }
+            return;
+        }
 
         await Task.WhenAll(
             LoadAvatarAsync(AvatarSupMywl, "mywl", "2712051569"),
             LoadAvatarAsync(AvatarSupWanmo, "wanmo", "2062383378"),
             LoadAvatarAsync(AvatarSupXxx, "xxxxxxx", "2963932228"),
-            LoadAvatarAsync(AvatarSupPabibu, "pabibu", "869675380"));
+            LoadAvatarAsync(AvatarSupPabibu, "pabibu", "869675380"),
+            LoadAvatarAsync(AvatarSupShanlun, "shanlunliaocha", "2765521552"));
+        // yearqp 没有 QQ 号，保留首字占位，不拉取头像。
     }
 
     /// <summary>
     /// 从接口拉取「技术 / 测试支持」名单填充 <see cref="SupportPanel"/>。
-    /// 拿不到数据（网络失败 / 后端未配置）时直接返回，界面保留 XAML 里的内置兜底名单。
+    /// 拿不到数据（网络失败 / 后端未配置）时返回 null，界面保留 XAML 里的内置兜底名单；
+    /// 成功时返回名单里的昵称集合，供调用方去重。
     /// </summary>
-    private async Task<bool> LoadContributorsAsync()
+    private async Task<HashSet<string>?> LoadContributorsAsync()
     {
         List<Contributor> list;
         try
@@ -64,7 +82,7 @@ public partial class AboutPage : Page
         }
         catch
         {
-            return false;
+            return null;
         }
 
         var items = list
@@ -72,13 +90,81 @@ public partial class AboutPage : Page
             .Where(x => x.Name is not null)
             .ToList();
 
-        if (items.Count == 0) return false;
+        if (items.Count == 0) return null;
 
         SupportPanel.Children.Clear();
         foreach (var item in items)
             SupportPanel.Children.Add(BuildContributorItem(item.Contributor, item.Name!));
 
-        return true;
+        return new HashSet<string>(items.Select(x => x.Name!), StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>接口名单之外的补充成员：渐变底首字 + 昵称（平台以胶囊徽章呈现），有 QQ 才拉取头像。</summary>
+    private static StackPanel BuildSimpleSupportItem(
+        string name, string initialText, string? platform, string avatarName, string? qq)
+    {
+        var avatar = new Border
+        {
+            Width = 34, Height = 34, CornerRadius = new CornerRadius(17),
+        };
+        avatar.SetResourceReference(Border.BackgroundProperty, "AccentFillColorDefaultBrush");
+
+        var initial = new TextBlock
+        {
+            Text = initialText,
+            FontSize = 14, FontWeight = FontWeights.SemiBold,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        initial.SetResourceReference(TextBlock.ForegroundProperty, "Mt.Button.PrimaryForegroundBrush");
+        avatar.Child = initial;
+
+        var info = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Margin = new Thickness(10, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+
+        if (platform is not null)
+        {
+            var badgeText = new TextBlock
+            {
+                Text = platform, FontSize = 10.5,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            badgeText.SetResourceReference(TextBlock.ForegroundProperty, "AccentTextFillColorPrimaryBrush");
+
+            var badge = new SquircleBorder
+            {
+                CornerRadius = 999,
+                Padding = new Thickness(6, 1, 6, 1),
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = badgeText,
+            };
+            badge.SetResourceReference(SquircleBorder.BackgroundProperty, "Mt.Accent.SoftBrush");
+            info.Children.Add(badge);
+        }
+
+        var label = new TextBlock
+        {
+            Text = name, FontSize = 13,
+            Margin = new Thickness(platform is null ? 0 : 6, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        label.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush");
+        info.Children.Add(label);
+
+        var row = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Margin = new Thickness(0, 0, 22, 12),
+        };
+        row.Children.Add(avatar);
+        row.Children.Add(info);
+
+        if (qq is not null) _ = LoadAvatarAsync(avatar, avatarName, qq);
+        return row;
     }
 
     /// <summary>
@@ -90,18 +176,19 @@ public partial class AboutPage : Page
         var avatar = new Border
         {
             Width = 34, Height = 34, CornerRadius = new CornerRadius(17),
-            Background = FindBrush("Win12AccentGradientBrush"),
             VerticalAlignment = VerticalAlignment.Top,
         };
+        // 挂资源引用而不是一次性取画刷：主题切换后旧引用不会刷新（深色下会留下浅色墨色）
+        avatar.SetResourceReference(Border.BackgroundProperty, "Win12AccentGradientBrush");
 
         var initial = new TextBlock
         {
             Text = name[..1].ToUpperInvariant(),
             FontSize = 14, FontWeight = FontWeights.SemiBold,
-            Foreground = FindBrush("TextOnAccentFillColorPrimaryBrush"),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
+        initial.SetResourceReference(TextBlock.ForegroundProperty, "TextOnAccentFillColorPrimaryBrush");
         avatar.Child = initial;
 
         var info = new StackPanel
@@ -110,33 +197,36 @@ public partial class AboutPage : Page
             VerticalAlignment = VerticalAlignment.Center,
         };
 
-        info.Children.Add(new TextBlock
+        var nameBlock = new TextBlock
         {
             Text = name, FontSize = 13, FontWeight = FontWeights.SemiBold,
             TextWrapping = TextWrapping.Wrap,
-            Foreground = FindBrush("TextFillColorPrimaryBrush"),
-        });
+        };
+        nameBlock.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush");
+        info.Children.Add(nameBlock);
 
         var role = ApiClient.Normalize(contributor.Role);
         if (role is not null)
         {
-            info.Children.Add(new TextBlock
+            var roleBlock = new TextBlock
             {
                 Text = role, FontSize = 11.5, Margin = new Thickness(0, 3, 0, 0),
                 TextWrapping = TextWrapping.Wrap,
-                Foreground = FindBrush("AccentTextFillColorPrimaryBrush"),
-            });
+            };
+            roleBlock.SetResourceReference(TextBlock.ForegroundProperty, "AccentTextFillColorPrimaryBrush");
+            info.Children.Add(roleBlock);
         }
 
         var description = ApiClient.Normalize(contributor.Description);
         if (description is not null)
         {
-            info.Children.Add(new TextBlock
+            var descBlock = new TextBlock
             {
                 Text = description, FontSize = 11.5, Margin = new Thickness(0, 3, 0, 0),
                 TextWrapping = TextWrapping.Wrap, LineHeight = 17,
-                Foreground = FindBrush("TextFillColorSecondaryBrush"),
-            });
+            };
+            descBlock.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+            info.Children.Add(descBlock);
         }
 
         var row = new StackPanel
@@ -172,8 +262,6 @@ public partial class AboutPage : Page
 
         if (TryApplyLocal(host, name)) initial.Visibility = Visibility.Collapsed;
     }
-
-    private static Brush? FindBrush(string key) => Application.Current?.TryFindResource(key) as Brush;
 
     private static HttpClient CreateAvatarClient()
     {
@@ -302,43 +390,6 @@ public partial class AboutPage : Page
     {
         SettingsService.SaveAccentColor(color);
         App.ApplyAccent(color);
-    }
-
-    // ---------- 外观（深 / 浅色） ----------
-
-    /// <summary>回填单选状态时抑制 Checked 事件，免得构造期就把配置重写一遍。</summary>
-    private bool _suppressThemeEvent;
-
-    private void ThemeRadio_Checked(object sender, RoutedEventArgs e)
-    {
-        if (_suppressThemeEvent) return;
-        if (sender is not FrameworkElement { Tag: string tag }) return;
-
-        ThemeService.SetMode(ThemeService.ParseMode(tag));
-    }
-
-    private void SelectThemeRadio(AppTheme mode)
-    {
-        _suppressThemeEvent = true;
-        try
-        {
-            switch (mode)
-            {
-                case AppTheme.Light:
-                    ThemeLightRadio.IsChecked = true;
-                    break;
-                case AppTheme.Dark:
-                    ThemeDarkRadio.IsChecked = true;
-                    break;
-                default:
-                    ThemeSystemRadio.IsChecked = true;
-                    break;
-            }
-        }
-        finally
-        {
-            _suppressThemeEvent = false;
-        }
     }
 
     // ---------- 服务器设置（默认隐藏的维护入口） ----------

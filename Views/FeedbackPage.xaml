@@ -8,7 +8,20 @@
     <Page.Resources>
         <DataTemplate x:Key="ReplyRowTemplate">
             <controls:SquircleBorder Margin="0,0,0,10" Padding="12,10" CornerRadius="8"
-                    Background="{Binding Background}" HorizontalAlignment="Stretch">
+                    HorizontalAlignment="Stretch">
+                <!-- 气泡底色跟随主题：「我」用强调色淡底，其余（管理员/旧数据）用次级填充。
+                     不能把 Brush 存进 ReplyRow：主题切换后旧画刷引用不会刷新，
+                     浅色下生成的工单在暗色下会变成浅底亮字，看不清。 -->
+                <controls:SquircleBorder.Style>
+                    <Style TargetType="controls:SquircleBorder">
+                        <Setter Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Author}" Value="我">
+                                <Setter Property="Background" Value="{DynamicResource Mt.Accent.SoftBrush}"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </controls:SquircleBorder.Style>
                 <StackPanel>
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="{Binding Author}" FontSize="12" FontWeight="SemiBold"

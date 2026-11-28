@@ -104,7 +104,7 @@
                             <ui:Button x:Name="MtpButton" Appearance="Secondary" Margin="0,0,8,8"
                                        Content="切换文件传输" Click="Mtp_Click"
                                        ToolTip="svc usb setFunctions mtp，设备不识别为 U 盘/手机时用" />
-                            <ui:Button x:Name="MiuiUsbButton" Appearance="Primary" Margin="0,0,8,8"
+                            <ui:Button x:Name="MiuiUsbButton" Appearance="Secondary" Margin="0,0,8,8"
                                        Content="强开小米 USB 安全设置" Click="MiuiUsb_Click"
                                        ToolTip="开启 USB 安装与 Fastboot 常驻（需要 root，仅小米/红米）" />
                         </WrapPanel>

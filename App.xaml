@@ -24,6 +24,36 @@
                 <GradientStop Color="#FFD3DCE9" Offset="1" />
             </LinearGradientBrush>
 
+            <!-- ===================== 品牌 Logo（矢量复刻，128×128 基准） =====================
+                 与 前端\logo.svg 一一对应：圆角半径 30 的底板填对角渐变 #2F6BFF→#7B3FF2，
+                 上层白色 M 形描边（13px、圆头、圆角）。品牌色固定，不随主题切换，
+                 因此下面一律用 StaticResource 引用，不参与 ThemeService 的调色板覆盖。
+                 渐变必须写在 DrawingImage 之前：StaticResource 不能向前引用。 -->
+            <LinearGradientBrush x:Key="Mt.Logo.GradientBrush" StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Color="#2F6BFF" Offset="0" />
+                <GradientStop Color="#7B3FF2" Offset="1" />
+            </LinearGradientBrush>
+
+            <DrawingImage x:Key="Mt.Logo.Image">
+                <DrawingImage.Drawing>
+                    <DrawingGroup>
+                        <!-- 上层底板：128×128 圆角矩形（半径 30），填充品牌渐变 -->
+                        <GeometryDrawing Brush="{StaticResource Mt.Logo.GradientBrush}">
+                            <GeometryDrawing.Geometry>
+                                <RectangleGeometry Rect="0,0,128,128" RadiusX="30" RadiusY="30" />
+                            </GeometryDrawing.Geometry>
+                        </GeometryDrawing>
+
+                        <!-- M 形描边：数据取自 SVG 的 path，白色 13px，圆头圆角 -->
+                        <GeometryDrawing Geometry="M34,92 V40 L64,74 L94,40 V92">
+                            <GeometryDrawing.Pen>
+                                <Pen Brush="White" Thickness="13" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+                            </GeometryDrawing.Pen>
+                        </GeometryDrawing>
+                    </DrawingGroup>
+                </DrawingImage.Drawing>
+            </DrawingImage>
+
 
             <CornerRadius x:Key="ControlCornerRadius">8</CornerRadius>
             <CornerRadius x:Key="OverlayCornerRadius">16</CornerRadius>
@@ -72,10 +102,19 @@
             <SolidColorBrush x:Key="Mt.CaptionClosePressedBrush" Color="#FFB32A1B" />
 
             <!-- 自绘按钮：底色 + 悬停/按下时叠加的一层半透明遮罩 -->
-            <SolidColorBrush x:Key="Mt.Button.SecondaryBackgroundBrush" Color="#E8FFFFFF" />
+            <!-- 次级按钮刻意与卡片底色错开一档：浅色下卡片是 #E8FFFFFF，
+                 若按钮也取同色，按钮就会"消失"在卡片里，只剩一圈 12% 的淡描边。 -->
+            <SolidColorBrush x:Key="Mt.Button.SecondaryBackgroundBrush" Color="#FFE9EDF3" />
+            <SolidColorBrush x:Key="Mt.Button.SecondaryBorderBrush" Color="#1F2C3E52" />
             <SolidColorBrush x:Key="Mt.Button.PrimaryForegroundBrush" Color="#FFFFFFFF" />
             <SolidColorBrush x:Key="Mt.Button.HoverOverlayBrush" Color="#12000000" />
             <SolidColorBrush x:Key="Mt.Button.PressedOverlayBrush" Color="#22000000" />
+            <!-- 禁用态：底色/边框换成中性灰，文字走 TextFillColorDisabledBrush。
+                 不再用整体 Opacity 压暗，否则强调色上的禁用按钮会变成一团模糊的浅色。 -->
+            <SolidColorBrush x:Key="Mt.Button.DisabledBackgroundBrush" Color="#0A000000" />
+            <SolidColorBrush x:Key="Mt.Button.DisabledBorderBrush" Color="#142C3E52" />
+            <SolidColorBrush x:Key="Mt.SideNav.ItemHoverBrush" Color="#14000000" />
+            <SolidColorBrush x:Key="Mt.SideNav.ItemSelectedBrush" Color="#1F3B91D8" />
 
             <!-- 输入框：鼠标悬停时的描边色 -->
             <SolidColorBrush x:Key="Mt.Input.StrokeHoverBrush" Color="#3D2C3E52" />
@@ -694,8 +733,12 @@
                  外形是 8px 连续曲率，底色由 Appearance 决定，
                  悬停/按下靠叠一层半透明遮罩，深色浅色都不用各写一套状态色。 -->
             <Style TargetType="{x:Type ui:Button}">
+                <!-- 默认次级：WPF-UI 的 Appearance 默认值是 Primary，
+                     不写就会变成强调色蓝底，各页面漏写的按钮据此自动统一。
+                     需要强调的主操作显式写 Appearance="Primary" 覆盖。 -->
+                <Setter Property="Appearance" Value="Secondary" />
                 <Setter Property="Background" Value="{DynamicResource Mt.Button.SecondaryBackgroundBrush}" />
-                <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Mt.Button.SecondaryBorderBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
                 <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
                 <Setter Property="Padding" Value="12,5" />
@@ -735,10 +778,17 @@
                                 </StackPanel>
                             </Grid>
                             <ControlTemplate.Triggers>
-                                <DataTrigger Binding="{Binding Icon, RelativeSource={RelativeSource TemplatedParent}}"
-                                             Value="{x:Null}">
+                                <!-- 图标的显隐与间距都按模板目标按钮自身的 Icon / Content 属性判定。
+                                     旧写法用 DataTrigger + RelativeSource=TemplatedParent 去比 {x:Null}，
+                                     在模板里恒判为 null，把所有按钮的图标都折叠了；换回模板属性触发器即可。 -->
+                                <Trigger Property="Icon" Value="{x:Null}">
                                     <Setter TargetName="IconHost" Property="Visibility" Value="Collapsed" />
-                                </DataTrigger>
+                                </Trigger>
+
+                                <!-- 纯图标按钮（无文字）去掉图标右侧 8px，图标才会水平居中 -->
+                                <Trigger Property="Content" Value="{x:Null}">
+                                    <Setter TargetName="IconHost" Property="Margin" Value="0" />
+                                </Trigger>
 
                                 <Trigger Property="IsMouseOver" Value="True">
                                     <Setter TargetName="Overlay" Property="Background"
@@ -771,8 +821,12 @@
                         <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
                     </Trigger>
 
+                    <!-- 禁用态单独控制背景/边框/文字，不再用整体透明度；
+                         否则 Primary（亮强调色底 + 白字）禁用后会淡成一团，什么也看不清。 -->
                     <Trigger Property="IsEnabled" Value="False">
-                        <Setter Property="Opacity" Value="0.45" />
+                        <Setter Property="Background" Value="{DynamicResource Mt.Button.DisabledBackgroundBrush}" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource Mt.Button.DisabledBorderBrush}" />
+                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
                     </Trigger>
                 </Style.Triggers>
             </Style>

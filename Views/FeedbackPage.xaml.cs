@@ -11,13 +11,12 @@ using Mosytool.Services.Api;
 
 namespace Mosytool.Views;
 
-/// <summary>往来消息的展示行。</summary>
+/// <summary>往来消息的展示行。气泡底色由模板按 Author 跟随主题取色，不在这里存 Brush。</summary>
 public sealed class ReplyRow
 {
     public required string  Author     { get; init; }
     public required string  Time       { get; init; }
     public required string  Content    { get; init; }
-    public required Brush   Background { get; init; }
 }
 
 public partial class FeedbackPage : Page
@@ -232,7 +231,6 @@ public partial class FeedbackPage : Page
             Author     = "我",
             Time       = AnnouncementService.ParseTime(detail.CreatedAt)?.ToLocalTime().ToString("MM-dd HH:mm") ?? string.Empty,
             Content    = detail.Content ?? string.Empty,
-            Background = (Brush)FindResource("ControlFillColorSecondaryBrush"),
         });
 
         foreach (var reply in detail.Replies)
@@ -245,7 +243,6 @@ public partial class FeedbackPage : Page
                 Author     = "管理员",
                 Time       = string.Empty,
                 Content    = detail.Reply!,
-                Background = (Brush)FindResource("ControlFillColorSecondaryBrush"),
             });
 
         ReplyButton.IsEnabled   = detail.CanReply;
@@ -264,9 +261,6 @@ public partial class FeedbackPage : Page
             Author  = fromAdmin ? "管理员" : "我",
             Time    = AnnouncementService.ParseTime(reply.CreatedAt)?.ToLocalTime().ToString("MM-dd HH:mm") ?? string.Empty,
             Content = reply.Content ?? string.Empty,
-            Background = fromAdmin
-                ? (Brush)FindResource("ControlFillColorSecondaryBrush")
-                : new SolidColorBrush(Color.FromArgb(38, 0x3B, 0x91, 0xD8)),
         };
     }
 

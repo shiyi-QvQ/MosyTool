@@ -16,3 +16,7 @@ debug.log
 
 # Rust 构建产物
 native/**/target/
+
+# AI 助手缓存与本地验证临时产物
+.qoder/
+.tmp-*

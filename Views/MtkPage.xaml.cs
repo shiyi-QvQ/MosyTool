@@ -43,6 +43,8 @@ public partial class MtkPage : Page
     public MtkPage()
     {
         InitializeComponent();
+        InitBuiltinDa();
+        InitBuiltinAuth();
 
         // 窗口能被拖到 1020×680（侧边栏展开时内容区只剩 ~750px），
         // 三栏并排必被裁掉，所以按宽度在「右侧日志」和「底部日志」之间切换。
@@ -118,6 +120,10 @@ public partial class MtkPage : Page
         DaFileBox.Text         = SettingsService.MtkDaFile        ?? string.Empty;
         PlFileBox.Text         = SettingsService.MtkPreloaderFile ?? string.Empty;
         AuthFileBox.Text       = SettingsService.MtkAuthFile      ?? string.Empty;
+        // 内置 DA 下拉与当前路径对齐，并刷新芯片号提示
+        SyncBuiltinDaSelection();
+        RefreshDaChipState();
+        SyncBuiltinAuthSelection();
         VerboseCheck.IsChecked = SettingsService.MtkVerbose;
         UsbLogCheck.IsChecked  = SettingsService.MtkUsbLog;
 
@@ -169,10 +175,12 @@ public partial class MtkPage : Page
             DeviceStatusText.Text = text;
 
             // 设备未就绪时用警示色，避免用户对着「Waiting for MTK device...」白等。
+            // 走资源引用而不是抓当前画刷实例：切主题时 WPF-UI 会替换画刷字典，
+            // 直接赋实例会残留旧主题的颜色。
             if (ready)
                 DeviceStatusText.ClearValue(TextBlock.ForegroundProperty);
-            else if (TryFindResource("SystemFillColorCautionBrush") is Brush caution)
-                DeviceStatusText.Foreground = caution;
+            else
+                DeviceStatusText.SetResourceReference(TextBlock.ForegroundProperty, "SystemFillColorCautionBrush");
         }
         finally
         {
@@ -465,6 +473,8 @@ public partial class MtkPage : Page
         if (file is null) return;
         DaFileBox.Text = file;
         SaveOptions();
+        SyncBuiltinDaSelection();
+        RefreshDaChipState();
     }
 
     private void PlBrowse_Click(object sender, RoutedEventArgs e)
@@ -481,6 +491,313 @@ public partial class MtkPage : Page
         if (file is null) return;
         AuthFileBox.Text = file;
         SaveOptions();
+        SyncBuiltinAuthSelection();
+    }
+
+    // ---------- 内置 DA ----------
+
+    /// <summary>
+    /// 内置 DA：放在 tools\da\ 下的容器 DA（MTK_DOWNLOAD_AGENT）会被自动发现，
+    /// 编译时内嵌进 exe、随包分发，用户不用自己去找旧版 DA。
+    /// 「免授权深刷」就是选用未修补的旧版 DA——选好后直接点下方「开始连接」即可，
+    /// 漏洞链与授权绕过由原生层自动完成，不再单独设页。
+    /// </summary>
+    private sealed record BuiltinDa(string Display, string Path);
+
+    /// <summary>下拉框里最多平铺几款芯片，超过就折成「共 N 款（前两款…）」。
+    /// MTK_DA_V5 一份就声明了 50 个芯片号，全塞进 popup 会撑得没法选，
+    /// 完整清单交给选中后的 <see cref="RefreshDaChipState"/> 显示在下方提示行。
+    /// 芯片号→型号名见 <see cref="MtkChipNames"/>。</summary>
+    private const int MaxInlineChips = 4;
+
+    private readonly List<BuiltinDa> _builtinDas = new();
+
+    /// <summary>防重入：回填路径与刷新下拉会互相触发 SelectionChanged / TextChanged。</summary>
+    private bool _syncingBuiltinDa;
+
+    private void InitBuiltinDa() => ReloadBuiltinDa();
+
+    private void BuiltinDaRefresh_Click(object sender, RoutedEventArgs e) => ReloadBuiltinDa();
+
+    /// <summary>
+    /// 扫描各 tools 目录下的 da 子目录，解析出支持的芯片后填进下拉框。
+    /// 分体 DA（DA1/DA2）和损坏文件不进列表——它们不能直接用于连接。
+    /// </summary>
+    private void ReloadBuiltinDa()
+    {
+        _builtinDas.Clear();
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var dir in ToolPaths.Dirs)
+        {
+            var daDir = System.IO.Path.Combine(dir, "da");
+            if (!Directory.Exists(daDir)) continue;
+
+            foreach (var file in Directory.EnumerateFiles(daDir, "*.bin", SearchOption.TopDirectoryOnly))
+            {
+                // 按文件名去重：exe 同级的 tools\da 和内嵌解压目录里往往是同一个文件的
+                // 两份副本，按完整路径去重会让同一个 DA 在下拉框里出现两次。
+                if (!seen.Add(System.IO.Path.GetFileName(file))) continue;
+                if (!MtkDaFile.TryRead(file, out var info, out _) || info is null || info.Entries.Count == 0)
+                    continue;
+
+                var chips = MtkChipNames.OfDa(info);
+                var summary = chips.Count switch
+                {
+                    0 => "未识别芯片",
+                    // 单芯片 DA 把 hw_code 也写出来，和状态栏/日志里的芯片号对得上
+                    1 => MtkChipNames.Describe(info.Entries[0].HwCode),
+                    _ when chips.Count <= MaxInlineChips => string.Join("、", chips),
+                    _ => $"共 {chips.Count} 款（{chips[0]}、{chips[1]}…）",
+                };
+
+                _builtinDas.Add(new BuiltinDa($"{summary} · {System.IO.Path.GetFileName(file)}", file));
+            }
+        }
+
+        _syncingBuiltinDa = true;
+        try
+        {
+            var items = new List<string>
+            {
+                _builtinDas.Count == 0
+                    ? "（未找到内置 DA，请用「浏览」选择本地文件）"
+                    : "（不使用内置 DA，用浏览 / 本地路径）",
+            };
+            items.AddRange(_builtinDas.Select(d => d.Display));
+            BuiltinDaBox.ItemsSource = items;
+            BuiltinDaBox.SelectedIndex = 0;
+        }
+        finally
+        {
+            _syncingBuiltinDa = false;
+        }
+
+        SyncBuiltinDaSelection();
+        RefreshDaChipState();
+    }
+
+    /// <summary>当前 DA 路径如果是某个内置 DA 就让它在下拉框里选中，否则回到第一项。</summary>
+    private void SyncBuiltinDaSelection()
+    {
+        _syncingBuiltinDa = true;
+        try
+        {
+            var path = NullIfEmpty(DaFileBox.Text);
+            var index = path is null
+                ? -1
+                : _builtinDas.FindIndex(d => string.Equals(d.Path, path, StringComparison.OrdinalIgnoreCase));
+
+            BuiltinDaBox.SelectedIndex = index < 0 ? 0 : index + 1;
+            ApplyBuiltinDaLock(index >= 0);
+        }
+        finally
+        {
+            _syncingBuiltinDa = false;
+        }
+    }
+
+    /// <summary>内置 DA 模式下路径框只读、禁止再浏览本地文件；切回本地模式时解锁。</summary>
+    private void ApplyBuiltinDaLock(bool locked)
+    {
+        DaFileBox.IsReadOnly = locked;
+        DaBrowseButton.IsEnabled = !locked;
+    }
+
+    private void BuiltinDa_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingBuiltinDa) return;
+
+        var index = BuiltinDaBox.SelectedIndex - 1;
+        if (index >= 0 && index < _builtinDas.Count)
+        {
+            // 内置模式：填入内置 DA 路径并锁定，防止和本地文件混用
+            DaFileBox.Text = _builtinDas[index].Path;
+            ApplyBuiltinDaLock(true);
+            SaveOptions();
+            RefreshDaChipState();
+            return;
+        }
+
+        // 切回「不使用内置 DA」：清空路径，恢复本地选择
+        ApplyBuiltinDaLock(false);
+        DaFileBox.Text = string.Empty;
+        SaveOptions();
+        RefreshDaChipState();
+    }
+
+    private void DaFileBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_syncingBuiltinDa) return;
+
+        SyncBuiltinDaSelection();
+        RefreshDaChipState();
+    }
+
+    /// <summary>
+    /// DA 芯片号提示：选完文件立即看出它支持哪些芯片，避免连上之后才在 DA 匹配阶段
+    /// 报一句听不懂的 NoCompatibleDa。
+    /// </summary>
+    private void RefreshDaChipState()
+    {
+        DaChipStateScroll.Visibility = Visibility.Collapsed;
+
+        var path = NullIfEmpty(DaFileBox.Text);
+        if (path is null) return;
+
+        DaChipStateScroll.Visibility = Visibility.Visible;
+
+        if (!File.Exists(path))
+        {
+            DaChipState.Text = $"文件不存在：{path}";
+            return;
+        }
+
+        if (!MtkDaFile.TryRead(path, out var info, out var error) || info is null)
+        {
+            DaChipState.Text = $"无法解析 DA：{error}（DA1/DA2 分体文件需成对打包后才能用于连接）";
+            return;
+        }
+
+        // 这里列全：下拉框只给摘要，用户真正要对照「我这台机器归哪份 DA」时看的是这一行。
+        var chips = MtkChipNames.OfDa(info);
+        DaChipState.Text = chips.Count switch
+        {
+            0 => "无法识别此 DA 的芯片条目。",
+            1 => $"此 DA 支持：{MtkChipNames.Describe(info.Entries[0].HwCode)}",
+            _ => $"此 DA 支持 {chips.Count} 款芯片：{string.Join("、", chips)}",
+        };
+    }
+
+    // ---------- 内置 Auth ----------
+
+    /// <summary>
+    /// 内置 Auth：放在 tools\auth\ 下的授权文件会被自动发现，编译时内嵌进 exe。
+    /// 与内置 DA 同一套交互——选中后路径只读、禁止再浏览本地文件；
+    /// 切回「不使用内置 Auth」时清空路径并恢复本地选择。
+    /// </summary>
+    private sealed record BuiltinAuth(string Display, string Path);
+
+    /// <summary>Auth 文件头部只有 FILE_INFO，没有 DA 那样的芯片号字段，只能按文件名
+    /// 里的 mtXXXX 型号代码推测适用芯片；认不出的型号就直接显示文件名。
+    /// 与 <see cref="MtkChipNames"/> 的区别：那张表是 hw_code→型号名，这张表是
+    /// MT 型号代码→市场名（mt6991 的 hw_code 是 0x1357，两者不能互相换算）。</summary>
+    private static readonly Dictionary<string, string> MtkModelNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["mt6991"] = "天玑 9400",
+    };
+
+    /// <summary>把 Auth 文件名变成「天玑 9400（MT6991）· OPLUS_mt6991.auth」这种带芯片型号的显示名。</summary>
+    private static string DescribeAuth(string file)
+    {
+        var name = System.IO.Path.GetFileName(file);
+        var model = System.Text.RegularExpressions.Regex.Match(name, @"mt\d{4}");
+        if (model.Success && MtkModelNames.TryGetValue(model.Value, out var market))
+            return $"{market}（{model.Value.ToUpperInvariant()}）· {name}";
+        return name;
+    }
+
+    private readonly List<BuiltinAuth> _builtinAuths = new();
+
+    /// <summary>防重入：回填路径与刷新下拉会互相触发 SelectionChanged / TextChanged。</summary>
+    private bool _syncingBuiltinAuth;
+
+    private void InitBuiltinAuth() => ReloadBuiltinAuth();
+
+    private void BuiltinAuthRefresh_Click(object sender, RoutedEventArgs e) => ReloadBuiltinAuth();
+
+    /// <summary>扫描各 tools 目录下的 auth 子目录，把授权文件填进下拉框。</summary>
+    private void ReloadBuiltinAuth()
+    {
+        _builtinAuths.Clear();
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var dir in ToolPaths.Dirs)
+        {
+            var authDir = System.IO.Path.Combine(dir, "auth");
+            if (!Directory.Exists(authDir)) continue;
+
+            foreach (var file in Directory.EnumerateFiles(authDir, "*.auth", SearchOption.TopDirectoryOnly))
+            {
+                // 同 DA：按文件名去重，避免解压副本和 exe 同级目录各列一遍。
+                if (!seen.Add(System.IO.Path.GetFileName(file))) continue;
+                _builtinAuths.Add(new BuiltinAuth(DescribeAuth(file), file));
+            }
+        }
+
+        _syncingBuiltinAuth = true;
+        try
+        {
+            var items = new List<string>
+            {
+                _builtinAuths.Count == 0
+                    ? "（未找到内置 Auth，请用「浏览」选择本地文件）"
+                    : "（不使用内置 Auth，用浏览 / 本地路径）",
+            };
+            items.AddRange(_builtinAuths.Select(a => a.Display));
+            BuiltinAuthBox.ItemsSource = items;
+            BuiltinAuthBox.SelectedIndex = 0;
+        }
+        finally
+        {
+            _syncingBuiltinAuth = false;
+        }
+
+        SyncBuiltinAuthSelection();
+    }
+
+    /// <summary>当前 Auth 路径如果是某个内置 Auth 就让它在下拉框里选中，否则回到第一项。</summary>
+    private void SyncBuiltinAuthSelection()
+    {
+        _syncingBuiltinAuth = true;
+        try
+        {
+            var path = NullIfEmpty(AuthFileBox.Text);
+            var index = path is null
+                ? -1
+                : _builtinAuths.FindIndex(a => string.Equals(a.Path, path, StringComparison.OrdinalIgnoreCase));
+
+            BuiltinAuthBox.SelectedIndex = index < 0 ? 0 : index + 1;
+            ApplyBuiltinAuthLock(index >= 0);
+        }
+        finally
+        {
+            _syncingBuiltinAuth = false;
+        }
+    }
+
+    /// <summary>内置 Auth 模式下路径框只读、禁止再浏览本地文件；切回本地模式时解锁。</summary>
+    private void ApplyBuiltinAuthLock(bool locked)
+    {
+        AuthFileBox.IsReadOnly = locked;
+        AuthBrowseButton.IsEnabled = !locked;
+    }
+
+    private void BuiltinAuth_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingBuiltinAuth) return;
+
+        var index = BuiltinAuthBox.SelectedIndex - 1;
+        if (index >= 0 && index < _builtinAuths.Count)
+        {
+            // 内置模式：填入内置 Auth 路径并锁定，防止和本地文件混用
+            AuthFileBox.Text = _builtinAuths[index].Path;
+            ApplyBuiltinAuthLock(true);
+            SaveOptions();
+            return;
+        }
+
+        // 切回「不使用内置 Auth」：清空路径，恢复本地选择
+        ApplyBuiltinAuthLock(false);
+        AuthFileBox.Text = string.Empty;
+        SaveOptions();
+    }
+
+    private void AuthFileBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_syncingBuiltinAuth) return;
+
+        SyncBuiltinAuthSelection();
     }
 
     // ---------- 分区表 ----------
@@ -1167,6 +1484,18 @@ public partial class MtkPage : Page
     }
 
     // ---------- 设备控制 ----------
+
+    /// <summary>
+    /// 收起 / 展开全局设备控制按钮。按钮常驻在操作区上方，
+    /// 窗口较矮时用户可以收起，把高度让给当前操作页。
+    /// </summary>
+    private void ToggleGlobalDevice_Click(object sender, RoutedEventArgs e)
+    {
+        bool show = GlobalDeviceButtons.Visibility != Visibility.Visible;
+
+        GlobalDeviceButtons.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        DeviceCardToggle.Content = show ? "收起" : "展开";
+    }
 
     private Task<int> RebootAsync(string mode)
     {

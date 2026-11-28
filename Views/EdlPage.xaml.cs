@@ -158,10 +158,12 @@ public partial class EdlPage : Page
             DeviceStatusText.Text = text;
 
             // 设备未就绪时用警示色，避免用户对着不动的日志干等超时。
+            // 走资源引用而不是抓当前画刷实例：切主题时 WPF-UI 会替换画刷字典，
+            // 直接赋实例会残留旧主题的颜色。
             if (ready)
                 DeviceStatusText.ClearValue(TextBlock.ForegroundProperty);
-            else if (TryFindResource("SystemFillColorCautionBrush") is Brush caution)
-                DeviceStatusText.Foreground = caution;
+            else
+                DeviceStatusText.SetResourceReference(TextBlock.ForegroundProperty, "SystemFillColorCautionBrush");
 
             UpdateSessionUi();
         }

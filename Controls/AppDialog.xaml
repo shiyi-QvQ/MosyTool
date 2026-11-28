@@ -26,8 +26,10 @@
             <StackPanel Orientation="Horizontal">
                 <Border x:Name="IconHost" Width="36" Height="36" CornerRadius="18"
                         Background="{DynamicResource AccentFillColorDefaultBrush}">
+                    <!-- 图标用与 Primary 按钮文字同一张「亮底就黑、暗底就白」的自适应色，
+                         亮强调色（如亮蓝）上不再用固定白色图标。 -->
                     <ui:SymbolIcon x:Name="IconGlyph" Symbol="Info24" FontSize="19"
-                                   Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                   Foreground="{DynamicResource Mt.Button.PrimaryForegroundBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
                 <TextBlock x:Name="TitleText" Text="提示" FontSize="15" FontWeight="SemiBold"
                            VerticalAlignment="Center" Margin="12,0,0,0"

@@ -31,9 +31,10 @@
                 </Grid.ColumnDefinitions>
 
                 <Border Width="34" Height="34" CornerRadius="17"
-                        Background="{DynamicResource AccentFillColorDefaultBrush}"
+                        Background="{DynamicResource Mt.Accent.SoftBrush}"
                         VerticalAlignment="Center">
-                    <ui:SymbolIcon Symbol="Alert24" FontSize="18" Foreground="White"
+                    <ui:SymbolIcon Symbol="Alert24" FontSize="18"
+                                   Foreground="{DynamicResource AccentFillColorDefaultBrush}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
                 <TextBlock x:Name="TitleText" Grid.Column="1" Text="公告" FontSize="16" FontWeight="SemiBold"
@@ -52,6 +53,7 @@
             <!-- 元信息 + 正文 -->
             <StackPanel Grid.Row="1" Margin="0,14,0,0">
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                    <!-- 这个徽章的底色在代码里会按等级换成实色（红/橙/蓝），白字是深底上的正确搭配 -->
                     <controls:SquircleBorder x:Name="LevelBadge" CornerRadius="6"
                                              Padding="8,2" VerticalAlignment="Center"
                                              Background="{DynamicResource AccentFillColorDefaultBrush}">

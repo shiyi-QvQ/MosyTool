@@ -599,15 +599,21 @@ public partial class HomePage : Page
 
         if (item.Pinned)
         {
+            // 白字放在浅色强调色（如自定义的亮蓝）上对比度不够，改用「淡强调底 + 强调色字」，
+            // 与公告弹窗卡片的置顶徽章保持一致。
+            var pinText = new TextBlock { Text = "置顶", FontSize = 11 };
+            pinText.SetResourceReference(TextBlock.ForegroundProperty, "AccentFillColorDefaultBrush");
             var pinBadge = new SquircleBorder
             {
                 CornerRadius      = 6,
                 Padding           = new Thickness(6, 1, 6, 1),
                 Margin            = new Thickness(6, 0, 0, 0),
-                Background        = (Brush)FindResource("AccentFillColorDefaultBrush"),
                 VerticalAlignment = VerticalAlignment.Center,
-                Child = new TextBlock { Text = "置顶", FontSize = 11, Foreground = Brushes.White },
+                Child             = pinText,
             };
+            // 挂资源引用而不是一次性取画刷：主题切换时 SetBrush 可能替换资源对象，
+            // 旧引用不会跟着变（深色下就会留下浅色主题的底色）。
+            pinBadge.SetResourceReference(SquircleBorder.BackgroundProperty, "Mt.Accent.SoftBrush");
             Grid.SetColumn(pinBadge, 1);
             titleRow.Children.Add(pinBadge);
         }
@@ -624,8 +630,8 @@ public partial class HomePage : Page
             Margin            = new Thickness(8, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming      = TextTrimming.CharacterEllipsis,
-            Foreground        = (Brush)FindResource("TextFillColorPrimaryBrush"),
         };
+        titleBlock.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush");
         Grid.SetColumn(titleBlock, 2);
         titleRow.Children.Add(titleBlock);
 
@@ -644,8 +650,8 @@ public partial class HomePage : Page
                 Margin            = new Thickness(10, 0, 0, 0),
                 VerticalAlignment = VerticalAlignment.Center,
                 ToolTip           = local.ToString("yyyy-MM-dd HH:mm"),
-                Foreground        = (Brush)FindResource("TextFillColorTertiaryBrush"),
             };
+            date.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorTertiaryBrush");
             Grid.SetColumn(date, 1);
             header.Children.Add(date);
         }
@@ -674,10 +680,6 @@ public partial class HomePage : Page
         Grid.SetColumn(content, 1);
         layout.Children.Add(content);
 
-        var normalFill   = (Brush)FindResource("ControlFillColorSecondaryBrush");
-        var hoverFill    = (Brush)FindResource("Mt.Button.HoverOverlayBrush");
-        var normalStroke = (Brush)FindResource("CardStrokeColorDefaultBrush");
-
         // 悬停用一层不透明度渐变的叠加层，而不是直接换 Background，避免底色硬切。
         // 这一层必须铺满整张卡片：之前挂在 Padding 里侧，只有内容区被盖住，
         // 四周留出一圈原底色，看上去像悬停时凭空多出一块白色圆角区域。
@@ -685,10 +687,10 @@ public partial class HomePage : Page
         var hoverLayer = new SquircleBorder
         {
             CornerRadius     = 8,
-            Background       = hoverFill,
             Opacity          = 0,
             IsHitTestVisible = false,
         };
+        hoverLayer.SetResourceReference(SquircleBorder.BackgroundProperty, "Mt.Button.HoverOverlayBrush");
 
         layout.Margin = new Thickness(12, 10, 12, 10);
 
@@ -700,13 +702,13 @@ public partial class HomePage : Page
         {
             Margin          = new Thickness(0, 10, 0, 0),
             CornerRadius    = 8,
-            Background      = normalFill,
             BorderThickness = 1,
-            BorderBrush     = normalStroke,
             Cursor          = Cursors.Hand,
             ToolTip         = "点击查看完整公告",
             Child           = inner,
         };
+        card.SetResourceReference(SquircleBorder.BackgroundProperty, "ControlFillColorSecondaryBrush");
+        card.SetResourceReference(SquircleBorder.BorderBrushProperty, "CardStrokeColorDefaultBrush");
 
         void FadeTo(double target, int durationMs)
         {

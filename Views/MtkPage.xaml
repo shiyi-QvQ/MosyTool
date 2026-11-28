@@ -69,8 +69,7 @@
              两者用 SelectedIndex 双向绑定保持同步。这样侧栏的宽度、滚动、
              选中态全在自己手里，不再受 TabControl 模板对 TabStripPlacement 的实现影响。
              内容面板本身仍然是 TabItem，所以各控件的 x:Name 与事件签名都不用动。 -->
-        <SolidColorBrush x:Key="SideNavItemHover"    Color="#14000000"/>
-        <SolidColorBrush x:Key="SideNavItemSelected" Color="#1F3B91D8"/>
+        <!-- 悬停 / 选中底色走 App.xaml + ThemeService 的主题令牌，深色下自动换成白色低透明，避免黑底叠黑看不出反馈 -->
 
         <!-- 侧栏项宽度 214 = 根 Grid 侧栏列宽；右侧 16 是留给内容区的空隙。
              两者必须对得上，否则内容面板会与侧栏错位。 -->
@@ -101,11 +100,11 @@
                             <!-- IsSelected 写在后面：鼠标停在选中项上时仍然是选中态配色 -->
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Bg" Property="Background"
-                                        Value="{StaticResource SideNavItemHover}"/>
+                                        Value="{DynamicResource Mt.SideNav.ItemHoverBrush}"/>
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter TargetName="Bg"  Property="Background"
-                                        Value="{StaticResource SideNavItemSelected}"/>
+                                        Value="{DynamicResource Mt.SideNav.ItemSelectedBrush}"/>
                                 <Setter TargetName="Mark" Property="Background"
                                         Value="{DynamicResource AccentFillColorDefaultBrush}"/>
                                 <Setter Property="Foreground"
@@ -205,12 +204,6 @@
                  Style="{StaticResource SideNav}">
             <ListBoxItem Style="{StaticResource SideNavItem}">
                 <StackPanel Orientation="Horizontal">
-                    <ui:SymbolIcon Symbol="Phone24" Style="{StaticResource SideNavIcon}"/>
-                    <TextBlock Text="设备控制" FontSize="13" VerticalAlignment="Center"/>
-                </StackPanel>
-            </ListBoxItem>
-            <ListBoxItem Style="{StaticResource SideNavItem}">
-                <StackPanel Orientation="Horizontal">
                     <ui:SymbolIcon Symbol="Box24" Style="{StaticResource SideNavIcon}"/>
                     <TextBlock Text="分区管理" FontSize="13" VerticalAlignment="Center"/>
                 </StackPanel>
@@ -244,100 +237,84 @@
         <!-- ==================== 主功能区 ====================
              TabStrip 已在 ContentOnlyTabs 模板里去掉，这里只渲染当前选中的面板，
              切换完全由左侧 ListBox 的索引驱动。 -->
-        <TabControl Grid.Row="1" Grid.Column="1" Style="{StaticResource ContentOnlyTabs}"
-                    SelectedIndex="{Binding SelectedIndex, ElementName=OperationList, Mode=TwoWay}">
+        <Grid Grid.Row="1" Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
 
-            <!-- 设备控制 -->
-            <TabItem Header="设备控制">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
-                    <StackPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                            <TextBlock Text="设备控制" Style="{StaticResource PanelTitle}"/>
-                            <TextBlock Text="Device" Style="{StaticResource PanelTitleEn}"/>
-                        </StackPanel>
-                    <ctl:SquircleBorder Style="{StaticResource CardSpacing}">
-                        <StackPanel>
-                            <TextBlock Text="重启与开关机" Style="{StaticResource SubHeader}"/>
-                            <WrapPanel>
-                                <ui:Button Appearance="Secondary" Margin="0,0,8,8" Padding="10,4"
-                                           Content="重启到系统" Click="DevRebootSystem_Click"/>
-                                <ui:Button Appearance="Secondary" Margin="0,0,8,8" Padding="10,4"
-                                           Content="重启到 Fastboot" Click="DevRebootFastboot_Click"/>
-                                <ui:Button Appearance="Secondary" Margin="0,0,8,8" Padding="10,4"
-                                           Content="重启到 Home" Click="DevRebootHome_Click"/>
-                                <ui:Button Appearance="Secondary" Margin="0,0,8,8" Padding="10,4"
-                                           Content="重启到 Meta" Click="DevRebootMeta_Click"/>
-                                <ui:Button Appearance="Secondary" Margin="0,0,8,8" Padding="10,4"
-                                           Content="重启到 Test" Click="DevRebootTest_Click"/>
-                                <ui:Button Appearance="Secondary" Margin="0,0,8,8" Padding="10,4"
-                                           Content="关机" Click="DevShutdown_Click"/>
-                            </WrapPanel>
+            <!-- ==================== 全局设备控制 ====================
+                 不随侧栏切换消失：重启、启动槽、设备信息、eFuse、seccfg、应急入口
+                 都在这里，任何操作页都能随手用。空间不够时可收起。 -->
+            <ctl:SquircleBorder Grid.Row="0" Style="{StaticResource CardSpacing}">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <ui:SymbolIcon Grid.Column="0" Symbol="Phone24" Style="{StaticResource CardIcon}"/>
+                        <TextBlock Grid.Column="1" Text="设备控制" Style="{StaticResource CardHead}"/>
+                        <!-- 默认收起：设备控制按钮跟当前操作页无关，展开却占掉一大块高度，
+                             需要时点「展开」即可。 -->
+                        <ui:Button Grid.Column="2" x:Name="DeviceCardToggle" Appearance="Transparent"
+                                   Padding="8,2" Content="展开" Click="ToggleGlobalDevice_Click"
+                                   ToolTip="收起或展开全局设备控制按钮。"/>
+                    </Grid>
 
-                            <TextBlock Text="启动槽（系统 A / B）" Style="{StaticResource SubHeader}" Margin="0,6,0,8"/>
-                            <WrapPanel>
-                                <ui:Button Appearance="Secondary" Margin="0,0,8,8" Padding="10,4"
-                                           Content="切到槽 A" Click="DevSlotA_Click"
-                                           ToolTip="切换下次开机使用的系统槽。槽内固件不完整会导致无法开机。"/>
-                                <ui:Button Appearance="Secondary" Margin="0,0,8,8" Padding="10,4"
-                                           Content="切到槽 B" Click="DevSlotB_Click"
-                                           ToolTip="切换下次开机使用的系统槽。槽内固件不完整会导致无法开机。"/>
-                                <ui:Button Appearance="Secondary" Margin="0,0,8,8" Padding="10,4"
-                                           Content="查看当前槽" Click="DevActiveSlot_Click"/>
-                            </WrapPanel>
+                    <WrapPanel x:Name="GlobalDeviceButtons" Margin="0,10,0,0" Visibility="Collapsed">
+                        <ui:Button Appearance="Secondary" Margin="0,0,8,8" Padding="10,4"
+                                   Content="重启到系统" Click="DevRebootSystem_Click"/>
+                        <ui:Button Appearance="Secondary" Margin="0,0,8,8" Padding="10,4"
+                                   Content="重启到 Fastboot" Click="DevRebootFastboot_Click"/>
+                        <ui:Button Appearance="Secondary" Margin="0,0,8,8" Padding="10,4"
+                                   Content="重启到 Home" Click="DevRebootHome_Click"/>
+                        <ui:Button Appearance="Secondary" Margin="0,0,8,8" Padding="10,4"
+                                   Content="重启到 Meta" Click="DevRebootMeta_Click"/>
+                        <ui:Button Appearance="Secondary" Margin="0,0,8,8" Padding="10,4"
+                                   Content="重启到 Test" Click="DevRebootTest_Click"/>
+                        <ui:Button Appearance="Secondary" Margin="0,0,8,8" Padding="10,4"
+                                   Content="关机" Click="DevShutdown_Click"/>
 
-                            <TextBlock Text="设备信息（只读，不影响设备）" Style="{StaticResource SubHeader}"
-                                       Margin="0,6,0,8"/>
-                            <WrapPanel>
-                                <ui:Button Appearance="Primary" Margin="0,0,8,8" Padding="12,4"
-                                           Content="存储信息" Click="DevStorageInfo_Click"/>
-                                <ui:Button Appearance="Secondary" Margin="0,0,8,8" Padding="10,4"
-                                           Content="芯片信息" Click="DevInfo_Click"
-                                           ToolTip="读取硬件代码、SoC ID、目标配置等芯片级信息，用于确认机型和平台。"/>
-                                <ui:Button Appearance="Secondary" Margin="0,0,8,8" Padding="10,4"
-                                           Content="设备密钥" Click="DevKeys_Click"
-                                           ToolTip="读取 RPMB、FDE 等密钥，用于确认设备状态。属于敏感信息，请勿外传。"/>
-                                <ui:Button Appearance="Secondary" Margin="0,0,8,8" Padding="10,4"
-                                           Content="读取 eFuse" Click="DevEfuseRead_Click"/>
-                            </WrapPanel>
+                        <ui:Button Appearance="Secondary" Margin="0,0,8,8" Padding="10,4"
+                                   Content="切到槽 A" Click="DevSlotA_Click"
+                                   ToolTip="切换下次开机使用的系统槽。槽内固件不完整会导致无法开机。"/>
+                        <ui:Button Appearance="Secondary" Margin="0,0,8,8" Padding="10,4"
+                                   Content="切到槽 B" Click="DevSlotB_Click"
+                                   ToolTip="切换下次开机使用的系统槽。槽内固件不完整会导致无法开机。"/>
+                        <ui:Button Appearance="Secondary" Margin="0,0,8,8" Padding="10,4"
+                                   Content="查看当前槽" Click="DevActiveSlot_Click"/>
 
-                            <TextBlock Text="eFuse 烧写（一次性、不可逆）" Style="{StaticResource SubHeader}"
-                                       Margin="0,6,0,8"/>
-                            <WrapPanel>
-                                <ui:Button Appearance="Secondary" Margin="0,0,8,8" Padding="10,4"
-                                           Content="写入 eFuse" Click="DevEfuseWrite_Click"
-                                           ToolTip="把 eFuse 数据文件烧入设备。eFuse 是单向熔丝，写完无法修改也无法擦除，出错后设备永久无法修复。"/>
-                            </WrapPanel>
+                        <ui:Button Appearance="Secondary" Margin="0,0,8,8" Padding="10,4"
+                                   Content="存储信息" Click="DevStorageInfo_Click"/>
+                        <ui:Button Appearance="Secondary" Margin="0,0,8,8" Padding="10,4"
+                                   Content="芯片信息" Click="DevInfo_Click"
+                                   ToolTip="读取硬件代码、SoC ID、目标配置等芯片级信息，用于确认机型和平台。"/>
+                        <ui:Button Appearance="Secondary" Margin="0,0,8,8" Padding="10,4"
+                                   Content="设备密钥" Click="DevKeys_Click"
+                                   ToolTip="读取 RPMB、FDE 等密钥。属于敏感信息，请勿外传。"/>
+                        <ui:Button Appearance="Secondary" Margin="0,0,8,8" Padding="10,4"
+                                   Content="读取 eFuse" Click="DevEfuseRead_Click"/>
+                        <ui:Button Appearance="Secondary" Margin="0,0,8,8" Padding="10,4"
+                                   Content="写入 eFuse" Click="DevEfuseWrite_Click"
+                                   ToolTip="eFuse 是单向熔丝，写完无法修改也无法擦除，出错后设备永久无法修复。"/>
 
-                            <TextBlock Text="引导校验（seccfg）" Style="{StaticResource SubHeader}" Margin="0,6,0,8"/>
-                            <WrapPanel>
-                                <ui:Button Appearance="Secondary" Margin="0,0,8,8" Padding="10,4"
-                                           Content="解锁引导校验" Click="DevSeccfgUnlock_Click"
-                                           ToolTip="关闭引导签名校验，允许启动自编译系统。会改变设备安全状态。"/>
-                                <ui:Button Appearance="Secondary" Margin="0,0,8,8" Padding="10,4"
-                                           Content="恢复引导校验" Click="DevSeccfgLock_Click"
-                                           ToolTip="恢复官方签名校验。刷回官方固件前建议改回此状态。"/>
-                            </WrapPanel>
+                        <ui:Button Appearance="Secondary" Margin="0,0,8,8" Padding="10,4"
+                                   Content="解锁引导校验" Click="DevSeccfgUnlock_Click"
+                                   ToolTip="关闭引导签名校验，允许启动自编译系统。会改变设备安全状态。"/>
+                        <ui:Button Appearance="Secondary" Margin="0,0,8,8" Padding="10,4"
+                                   Content="恢复引导校验" Click="DevSeccfgLock_Click"
+                                   ToolTip="恢复官方签名校验。刷回官方固件前建议改回此状态。"/>
+                        <ui:Button Appearance="Secondary" Margin="0,0,8,8" Padding="10,4"
+                                   Content="崩溃至 BROM" Click="DevCrash_Click"
+                                   ToolTip="强制设备立即崩溃并重启到 BROM 模式。仅在设备无响应、其他方式都连不上时使用。"/>
+                    </WrapPanel>
+                </StackPanel>
+            </ctl:SquircleBorder>
 
-                            <TextBlock Text="强制进入 BROM（应急）" Style="{StaticResource SubHeader}"
-                                       Margin="0,6,0,8"/>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <ui:Button Appearance="Secondary" Margin="0,0,12,0" Padding="10,4"
-                                           VerticalAlignment="Center"
-                                           Content="崩溃至 BROM" Click="DevCrash_Click"
-                                           ToolTip="强制设备立即崩溃并重启到 BROM 模式。仅在设备无响应、其他方式都连不上时使用。"/>
-                                <TextBlock Grid.Column="1" Text="用掉一次开机机会，之后需重新断电再进模式。"
-                                           Style="{StaticResource FieldLabel}" TextWrapping="Wrap"/>
-                            </Grid>
-
-                        </StackPanel>
-                    </ctl:SquircleBorder>
-                    </StackPanel>
-                </ScrollViewer>
-            </TabItem>
+            <TabControl Grid.Row="1" Style="{StaticResource ContentOnlyTabs}"
+                        SelectedIndex="{Binding SelectedIndex, ElementName=OperationList, Mode=TwoWay}">
 
             <!-- 分区管理 -->
             <TabItem Header="分区管理">
@@ -1047,9 +1024,37 @@
                                             <TextBlock Grid.Column="0" Text="DA 文件" Style="{StaticResource FieldLabel}"/>
                                             <ui:TextBox Grid.Column="1" x:Name="DaFileBox"
                                                         PlaceholderText="必填，选择 DA / loader 文件"
+                                                        TextChanged="DaFileBox_TextChanged"
                                                         ToolTip="进入 DA 模式所需。绝大多数分区读写操作都依赖它。"/>
-                                            <ui:Button Grid.Column="2" Margin="8,0,0,0" Content="浏览" Click="DaBrowse_Click"/>
+                                            <ui:Button Grid.Column="2" x:Name="DaBrowseButton" Margin="8,0,0,0" Content="浏览" Click="DaBrowse_Click"/>
                                         </Grid>
+
+                                        <!-- 内置 DA：随程序携带的常见机型 DA，选中后自动填入上面的路径；
+                                             没有合适的就继续用「浏览」选本地文件。 -->
+                                        <Grid Margin="0,0,0,10">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="88"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="内置 DA" Style="{StaticResource FieldLabel}"/>
+                                            <ComboBox Grid.Column="1" x:Name="BuiltinDaBox"
+                                                      SelectionChanged="BuiltinDa_Changed"
+                                                      ToolTip="程序自带的 DA（放在 tools\da\ 下，编译时内嵌进 exe）。选完会自动验芯片号。"/>
+                                            <ui:Button Grid.Column="2" Margin="8,0,0,0" Content="重新扫描"
+                                                       Click="BuiltinDaRefresh_Click"
+                                                       ToolTip="往 tools\da\ 里放了新 DA 后点这里刷新列表。"/>
+                                        </Grid>
+
+                                        <!-- 芯片清单可能很长（MTK_DA_V5 一份就 50 个芯片号，全列出来会
+                                             把下面的 Preloader / Auth 行整块顶出可视区域），所以限高滚动。 -->
+                                        <ScrollViewer x:Name="DaChipStateScroll" MaxHeight="124"
+                                                      VerticalScrollBarVisibility="Auto"
+                                                      HorizontalScrollBarVisibility="Disabled"
+                                                      Margin="88,0,4,10" Visibility="Collapsed">
+                                            <TextBlock x:Name="DaChipState" Style="{StaticResource Hint}"
+                                                       TextWrapping="Wrap"/>
+                                        </ScrollViewer>
 
                                         <Grid Margin="0,0,0,10">
                                             <Grid.ColumnDefinitions>
@@ -1064,7 +1069,7 @@
                                             <ui:Button Grid.Column="2" Margin="8,0,0,0" Content="浏览" Click="PlBrowse_Click"/>
                                         </Grid>
 
-                                        <Grid>
+                                        <Grid Margin="0,0,0,10">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="88"/>
                                                 <ColumnDefinition Width="*"/>
@@ -1073,8 +1078,26 @@
                                             <TextBlock Grid.Column="0" Text="Auth 文件" Style="{StaticResource FieldLabel}"/>
                                             <ui:TextBox Grid.Column="1" x:Name="AuthFileBox"
                                                         PlaceholderText="可选"
+                                                        TextChanged="AuthFileBox_TextChanged"
                                                         ToolTip="DAA / SLA 类设备在 BROM 模式下需要。不确定就留空。"/>
-                                            <ui:Button Grid.Column="2" Margin="8,0,0,0" Content="浏览" Click="AuthBrowse_Click"/>
+                                            <ui:Button Grid.Column="2" x:Name="AuthBrowseButton" Margin="8,0,0,0" Content="浏览" Click="AuthBrowse_Click"/>
+                                        </Grid>
+
+                                        <!-- 内置 Auth：与内置 DA 同一套交互——放在 tools\auth\ 下，
+                                             选中后自动填入上面的路径并锁定本地浏览。 -->
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="88"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="内置 Auth" Style="{StaticResource FieldLabel}"/>
+                                            <ComboBox Grid.Column="1" x:Name="BuiltinAuthBox"
+                                                      SelectionChanged="BuiltinAuth_Changed"
+                                                      ToolTip="程序自带的 Auth 授权文件（放在 tools\auth\ 下，编译时内嵌进 exe）。"/>
+                                            <ui:Button Grid.Column="2" Margin="8,0,0,0" Content="重新扫描"
+                                                       Click="BuiltinAuthRefresh_Click"
+                                                       ToolTip="往 tools\auth\ 里放了新 Auth 后点这里刷新列表。"/>
                                         </Grid>
                                     </StackPanel>
                                 </Expander>
@@ -1102,6 +1125,7 @@
                 </ScrollViewer>
             </TabItem>
         </TabControl>
+        </Grid>
 
         <!-- ==================== 执行日志（右栏） ==================== -->
         <ctl:SquircleBorder Grid.Row="1" Grid.Column="3" x:Name="LogCard" Style="{StaticResource Card}">

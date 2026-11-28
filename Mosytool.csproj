@@ -18,7 +18,17 @@
     <!-- 开源许可：AGPL-3.0-or-later，许可证全文见项目根目录 LICENSE -->
     <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
     <Copyright>Copyright (C) 2026 Mosytool Contributors</Copyright>
+
+    <!-- 应用图标：exe / 任务栏 / 资源管理器显示的品牌图标（16/24/32/48/64/128/256 多尺寸） -->
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <!-- 同一份图标再以 Resource 编进程序集，窗口 / 图片控件可用 pack URI 引用：
+       pack://application:,,,/Assets/app.ico（界面 logo 替换由后续任务使用）。 -->
+  <ItemGroup>
+    <None Remove="Assets\app.ico" />
+    <Resource Include="Assets\app.ico" />
+  </ItemGroup>
 
   <!-- 发布配置：x64 框架依赖（非自包含）+ 严格单文件。兼容 Win10(1809+)/Win11，但目标机器必须
        先装 .NET 10 桌面运行时（Windows Desktop Runtime x64，WPF 属于 Desktop Runtime）。
@@ -102,6 +112,23 @@
          按需下载（ScrcpyInstaller），所以只是调试时拷进 bin\。要出离线完整包：
          publish.ps1 -WithScrcpy，把仓库 tools\scrcpy 放到 exe 同级（ToolPaths 优先认同级目录）。 -->
     <Content Include="tools\scrcpy\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
+
+    <!-- 内置 DA：把容器格式（MTK_DOWNLOAD_AGENT）的 DA 放进 tools\da\，编译期内嵌进 exe，
+         首次运行解压到 %LOCALAPPDATA%\Mosytool\tools\da\。设置页的「内置 DA」下拉框
+         会自动扫描该目录并按 DA 里声明的芯片号列出（如天玑 9400 / mt6991）。
+         分体 DA（DA1/DA2 分开的 .bin）不能放这里——它们需要先打包成容器。 -->
+    <EmbeddedResource Include="tools\da\**\*.bin"
+                      LogicalName="tools/da/%(RecursiveDir)%(Filename)%(Extension)"
+                      Type="Non-Resx" WithCulture="false" />
+    <Content Include="tools\da\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
+
+    <!-- 内置 Auth：授权文件（*.auth）放进 tools\auth\，处理方式与 tools\da\ 完全一致——
+         编译期内嵌、首次运行解压到 %LOCALAPPDATA%\Mosytool\tools\auth\，
+         设置页的「内置 Auth」下拉框自动扫描列出。 -->
+    <EmbeddedResource Include="tools\auth\**\*.auth"
+                      LogicalName="tools/auth/%(RecursiveDir)%(Filename)%(Extension)"
+                      Type="Non-Resx" WithCulture="false" />
+    <Content Include="tools\auth\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
 
     <!-- OPPO K10 强制解锁用的资源：两份 ocdt 镜像（解锁用 / 还原用）与 MT6895 分体 DA。
          和 scrcpy 一样只进调试目录、不进发布目录（exe 不会因此变大）；
